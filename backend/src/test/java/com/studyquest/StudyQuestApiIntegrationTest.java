@@ -1,6 +1,12 @@
 package com.studyquest;
 
 import com.jayway.jsonpath.JsonPath;
+import com.studyquest.academics.repository.AcademicYearRepository;
+import com.studyquest.academics.repository.MaterialRepository;
+import com.studyquest.academics.repository.SemesterRepository;
+import com.studyquest.academics.repository.SemesterSubjectRepository;
+import com.studyquest.academics.repository.SubjectRepository;
+import com.studyquest.academics.repository.SyllabusTopicRepository;
 import com.studyquest.auth.repository.UserAccountRepository;
 import com.studyquest.gamification.repository.QuestRepository;
 import com.studyquest.gamification.repository.XpLedgerRepository;
@@ -20,6 +26,7 @@ import org.springframework.test.web.servlet.MockMvc;
 
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -42,6 +49,24 @@ class StudyQuestApiIntegrationTest {
     @Autowired
     private XpLedgerRepository xpLedger;
 
+    @Autowired
+    private AcademicYearRepository academicYears;
+
+    @Autowired
+    private SemesterRepository semesters;
+
+    @Autowired
+    private SubjectRepository subjects;
+
+    @Autowired
+    private SemesterSubjectRepository semesterSubjects;
+
+    @Autowired
+    private SyllabusTopicRepository syllabusTopics;
+
+    @Autowired
+    private MaterialRepository materials;
+
     @DynamicPropertySource
     static void jwtProperties(DynamicPropertyRegistry registry) {
         registry.add("studyquest.jwt.secret", () -> JWT_SECRET);
@@ -49,6 +74,12 @@ class StudyQuestApiIntegrationTest {
 
     @BeforeEach
     void clearDatabase() {
+        materials.deleteAllInBatch();
+        syllabusTopics.deleteAllInBatch();
+        semesterSubjects.deleteAllInBatch();
+        subjects.deleteAllInBatch();
+        semesters.deleteAllInBatch();
+        academicYears.deleteAllInBatch();
         xpLedger.deleteAllInBatch();
         quests.deleteAllInBatch();
         users.deleteAllInBatch();
@@ -129,6 +160,135 @@ class StudyQuestApiIntegrationTest {
                 .contentType(MediaType.APPLICATION_JSON)
                 .content("""
                     {"displayName":"A","email":"invalid-email","password":"short"}
+                    """))
+            .andExpect(status().isBadRequest());
+    }
+
+    @Test
+    void academicRecordsCreateSyllabusAndMaterialsWithinTheOwningAccount() throws Exception {
+        String ownerToken = register("Rin Vale");
+        String yearJson = mockMvc.perform(post("/api/v1/academic-years")
+                .header("Authorization", bearer(ownerToken))
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("""
+                    {"name":"2026–2027","startDate":"2026-09-01","endDate":"2027-06-30"}
+                    """))
+            .andExpect(status().isCreated())
+            .andReturn()
+            .getResponse()
+            .getContentAsString();
+        String yearId = JsonPath.read(yearJson, "$.id");
+
+        String semesterJson = mockMvc.perform(post("/api/v1/academic-years/{yearId}/semesters", yearId)
+                .header("Authorization", bearer(ownerToken))
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("""
+                    {"name":"Fall 2026","startDate":"2026-09-01","endDate":"2026-12-20"}
+                    """))
+            .andExpect(status().isCreated())
+            .andReturn()
+            .getResponse()
+            .getContentAsString();
+        String semesterId = JsonPath.read(semesterJson, "$.id");
+
+        String subjectJson = mockMvc.perform(post("/api/v1/semesters/{semesterId}/subjects", semesterId)
+                .header("Authorization", bearer(ownerToken))
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("""
+                    {"name":"Calculus I","code":"MATH101","color":"#9878FF"}
+                    """))
+            .andExpect(status().isCreated())
+            .andReturn()
+            .getResponse()
+            .getContentAsString();
+        String semesterSubjectId = JsonPath.read(subjectJson, "$.semesterSubjectId");
+
+        String topicJson = mockMvc.perform(post(
+                    "/api/v1/semester-subjects/{semesterSubjectId}/syllabus-topics", semesterSubjectId)
+                .header("Authorization", bearer(ownerToken))
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("""
+                    {"title":"Limits and continuity"}
+                    """))
+            .andExpect(status().isCreated())
+            .andExpect(jsonPath("$.sortOrder").value(1))
+            .andExpect(jsonPath("$.completed").value(false))
+            .andReturn()
+            .getResponse()
+            .getContentAsString();
+        String topicId = JsonPath.read(topicJson, "$.id");
+
+        mockMvc.perform(put("/api/v1/syllabus-topics/{topicId}", topicId)
+                .header("Authorization", bearer(ownerToken))
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("""
+                    {"completed":true}
+                    """))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.completed").value(true));
+
+        mockMvc.perform(post("/api/v1/semester-subjects/{semesterSubjectId}/materials", semesterSubjectId)
+                .header("Authorization", bearer(ownerToken))
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("""
+                    {"title":"Week one slides","url":"https://example.test/slides/week-one","resourceType":"SLIDES"}
+                    """))
+            .andExpect(status().isCreated())
+            .andExpect(jsonPath("$.resourceType").value("SLIDES"));
+
+        mockMvc.perform(get("/api/v1/semester-subjects/{semesterSubjectId}", semesterSubjectId)
+                .header("Authorization", bearer(ownerToken)))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.name").value("Calculus I"))
+            .andExpect(jsonPath("$.syllabusTopics[0].completed").value(true))
+            .andExpect(jsonPath("$.materials[0].title").value("Week one slides"));
+
+        String otherUserToken = register("Mira Anand");
+        mockMvc.perform(get("/api/v1/academic-years/{yearId}/semesters", yearId)
+                .header("Authorization", bearer(otherUserToken)))
+            .andExpect(status().isNotFound());
+        mockMvc.perform(get("/api/v1/semester-subjects/{semesterSubjectId}", semesterSubjectId)
+                .header("Authorization", bearer(otherUserToken)))
+            .andExpect(status().isNotFound());
+    }
+
+    @Test
+    void semesterDatesMustStayWithinTheirAcademicYearAndCannotOverlap() throws Exception {
+        String token = register("Rin Vale");
+        String yearJson = mockMvc.perform(post("/api/v1/academic-years")
+                .header("Authorization", bearer(token))
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("""
+                    {"name":"2026–2027","startDate":"2026-09-01","endDate":"2027-06-30"}
+                    """))
+            .andExpect(status().isCreated())
+            .andReturn()
+            .getResponse()
+            .getContentAsString();
+        String yearId = JsonPath.read(yearJson, "$.id");
+
+        String semester = """
+            {"name":"Fall","startDate":"2026-09-01","endDate":"2026-12-20"}
+            """;
+        mockMvc.perform(post("/api/v1/academic-years/{yearId}/semesters", yearId)
+                .header("Authorization", bearer(token))
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(semester))
+            .andExpect(status().isCreated());
+
+        mockMvc.perform(post("/api/v1/academic-years/{yearId}/semesters", yearId)
+                .header("Authorization", bearer(token))
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("""
+                    {"name":"Spring","startDate":"2026-12-01","endDate":"2027-03-30"}
+                    """))
+            .andExpect(status().isBadRequest());
+
+        mockMvc.perform(post("/api/v1/academic-years/{yearId}/semesters", yearId)
+                .header("Authorization", bearer(token))
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("""
+                    {"name":"Summer","startDate":"2027-07-01","endDate":"2027-08-15"}
                     """))
             .andExpect(status().isBadRequest());
     }

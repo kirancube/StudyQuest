@@ -67,7 +67,7 @@ public class JwtSecurityConfiguration {
     ) {
         CorsConfiguration cors = new CorsConfiguration();
         cors.setAllowedOrigins(List.of(allowedOrigin));
-        cors.setAllowedMethods(List.of("GET", "POST", "OPTIONS"));
+        cors.setAllowedMethods(List.of("GET", "POST", "PUT", "OPTIONS"));
         cors.setAllowedHeaders(List.of("Authorization", "Content-Type"));
         cors.setMaxAge(3600L);
 
