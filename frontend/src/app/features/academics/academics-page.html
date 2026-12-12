@@ -1,0 +1,330 @@
+<div class="academic-shell">
+  <aside class="sidebar">
+    <a class="brand" routerLink="/dashboard" aria-label="StudyQuest dashboard">
+      <img src="/quest-mark.svg" alt="" width="38" height="38">
+      <span>STUDYQUEST</span>
+    </a>
+
+    <p class="nav-caption">YOUR REALM</p>
+    <nav class="primary-nav" aria-label="Main navigation">
+      <a class="nav-link" routerLink="/dashboard">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 10.8 12 4l8 6.8v8a1.2 1.2 0 0 1-1.2 1.2H5.2A1.2 1.2 0 0 1 4 18.8v-8Z"/><path d="M9 20v-6h6v6"/></svg>
+        <span>Overview</span>
+      </a>
+      <a class="nav-link active" routerLink="/academics" aria-current="page">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5.5 12 3l9 2.5v13L12 21l-9-2.5v-13Z"/><path d="M12 3v18M7 8l2 .6M7 12l2 .6M15 8l2-.6M15 12l2-.6"/></svg>
+        <span>Academics</span>
+      </a>
+    </nav>
+
+    <div class="sidebar-lore">
+      <span class="lore-glyph" aria-hidden="true">✧</span>
+      <p>Build a map<br>of what you’re learning.</p>
+    </div>
+
+    <button class="sign-out-button" type="button" (click)="signOut()">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 17l5-5-5-5M15 12H3"/><path d="M12 3h6a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-6"/></svg>
+      <span>Sign out</span>
+    </button>
+  </aside>
+
+  <main class="main-content">
+    <header class="topbar">
+      <div class="breadcrumb"><span>REALM</span><span class="crumb-divider">/</span><strong>ACADEMICS</strong></div>
+      <div class="profile-chip">
+        <span class="profile-avatar" aria-hidden="true">{{ initials() }}</span>
+        <span class="profile-name">{{ displayName() }}</span>
+        <span class="online-mark" aria-label="Signed in"></span>
+      </div>
+    </header>
+
+    <div class="academic-content">
+      <section class="page-heading">
+        <div>
+          <p class="eyebrow">YOUR LEARNING MAP</p>
+          <h1>Academic realm</h1>
+          <p>Organize semesters, subjects, syllabus topics, and study materials.</p>
+        </div>
+        @if (years().length > 0) {
+          <button class="primary-button" type="button" (click)="showYearForm.set(!showYearForm())">
+            <span aria-hidden="true">＋</span> Add academic year
+          </button>
+        }
+      </section>
+
+      @if (actionNotice()) { <p class="notice" role="status">✦ {{ actionNotice() }}</p> }
+      @if (actionError()) { <p class="action-error" role="alert">{{ actionError() }}</p> }
+
+      @if (pageError()) {
+        <section class="page-error" role="alert">
+          <span class="error-glyph" aria-hidden="true">!</span>
+          <h2>Your academic realm could not load</h2>
+          <p>{{ pageError() }}</p>
+          <button class="quiet-button" type="button" (click)="loadYears()">Try again</button>
+        </section>
+      } @else if (isLoading()) {
+        <section class="loading-state" aria-live="polite">
+          <span class="loading-orbit" aria-hidden="true"></span>
+          <p>Opening your academic realm…</p>
+        </section>
+      } @else {
+        @if (showYearForm() || years().length === 0) {
+          <form class="entry-card year-form" [formGroup]="yearForm" (ngSubmit)="createYear()" novalidate>
+            <div class="entry-heading">
+              <div><p class="eyebrow">START WITH A TERM</p><h2>Academic year</h2></div>
+              @if (years().length > 0) {
+                <button class="icon-button" type="button" aria-label="Close academic year form" (click)="showYearForm.set(false)">×</button>
+              }
+            </div>
+            <div class="form-grid">
+              <div class="field">
+                <label for="year-name">Year name</label>
+                <input id="year-name" type="text" formControlName="name" maxlength="80" placeholder="e.g. 2026–2027">
+              </div>
+              <div class="field">
+                <label for="year-start">Starts</label>
+                <input id="year-start" type="date" formControlName="startDate">
+              </div>
+              <div class="field">
+                <label for="year-end">Ends</label>
+                <input id="year-end" type="date" formControlName="endDate">
+              </div>
+              <button class="primary-button submit-button" type="submit" [disabled]="yearForm.invalid || saving() === 'year'">
+                @if (saving() === 'year') { Saving… } @else { Save year }
+              </button>
+            </div>
+          </form>
+        }
+
+        @if (years().length > 0) {
+          <section class="term-card" aria-label="Academic year and semester selection">
+            <div class="year-picker">
+              <div>
+                <p class="eyebrow">ACADEMIC YEAR</p>
+                <label class="visually-hidden" for="academic-year-select">Choose academic year</label>
+                <select id="academic-year-select" [value]="selectedYearId()" (change)="selectYear($any($event.target).value)">
+                  @for (year of years(); track year.id) {
+                    <option [value]="year.id">{{ year.name }} · {{ year.startDate | date: 'MMM yyyy' }} – {{ year.endDate | date: 'MMM yyyy' }}</option>
+                  }
+                </select>
+              </div>
+              @if (selectedYearId()) {
+                <button class="quiet-button compact-button" type="button" (click)="showSemesterForm.set(!showSemesterForm())">
+                  <span aria-hidden="true">＋</span> Add semester
+                </button>
+              }
+            </div>
+
+            @if (showSemesterForm()) {
+              <form class="semester-form" [formGroup]="semesterForm" (ngSubmit)="createSemester()" novalidate>
+                <div class="field">
+                  <label for="semester-name">Semester name</label>
+                  <input id="semester-name" type="text" formControlName="name" maxlength="80" placeholder="e.g. Fall 2026">
+                </div>
+                <div class="field">
+                  <label for="semester-start">Starts</label>
+                  <input id="semester-start" type="date" formControlName="startDate">
+                </div>
+                <div class="field">
+                  <label for="semester-end">Ends</label>
+                  <input id="semester-end" type="date" formControlName="endDate">
+                </div>
+                <button class="primary-button" type="submit" [disabled]="semesterForm.invalid || saving() === 'semester'">
+                  @if (saving() === 'semester') { Saving… } @else { Save semester }
+                </button>
+              </form>
+            }
+
+            <div class="semester-strip" aria-label="Semesters">
+              @for (semester of semesters(); track semester.id) {
+                <button
+                  class="semester-chip"
+                  [class.selected]="selectedSemesterId() === semester.id"
+                  [attr.aria-pressed]="selectedSemesterId() === semester.id"
+                  type="button"
+                  (click)="selectSemester(semester.id)"
+                >
+                  <span>{{ semester.name }}</span>
+                  <small>{{ semester.subjectCount }} {{ semester.subjectCount === 1 ? 'subject' : 'subjects' }}</small>
+                </button>
+              } @empty {
+                <p class="inline-empty">No semesters yet. Add one to organize subjects for this year.</p>
+              }
+            </div>
+          </section>
+        }
+
+        @if (selectedYearId() && semesters().length > 0) {
+          <div class="subject-layout">
+            <section class="subject-panel" aria-labelledby="subjects-heading">
+              <div class="panel-heading">
+                <div><p class="eyebrow">CURRENT SEMESTER</p><h2 id="subjects-heading">Subjects</h2></div>
+                @if (selectedSemesterId()) {
+                  <button class="icon-button add-icon" type="button" aria-label="Add a subject" (click)="showSubjectForm.set(!showSubjectForm())">＋</button>
+                }
+              </div>
+
+              @if (showSubjectForm()) {
+                <form class="subject-form" [formGroup]="subjectForm" (ngSubmit)="createSubject()" novalidate>
+                  <div class="field">
+                    <label for="subject-name">Subject name</label>
+                    <input id="subject-name" type="text" formControlName="name" maxlength="100" placeholder="e.g. Applied Mathematics">
+                  </div>
+                  <div class="subject-form-row">
+                    <div class="field">
+                      <label for="subject-code">Course code <span class="optional-label">optional</span></label>
+                      <input id="subject-code" type="text" formControlName="code" maxlength="24" placeholder="e.g. MATH101">
+                    </div>
+                    <div class="field color-field">
+                      <label for="subject-color">Color</label>
+                      <input id="subject-color" type="color" formControlName="color" aria-label="Subject color">
+                    </div>
+                  </div>
+                  <div class="form-actions">
+                    <button class="quiet-button" type="button" (click)="showSubjectForm.set(false)">Cancel</button>
+                    <button class="primary-button" type="submit" [disabled]="subjectForm.invalid || saving() === 'subject'">
+                      @if (saving() === 'subject') { Saving… } @else { Add subject }
+                    </button>
+                  </div>
+                </form>
+              }
+
+              <div class="subject-list">
+                @for (subject of subjects(); track subject.semesterSubjectId) {
+                  <button
+                    class="subject-card"
+                    [class.selected]="selectedSubject()?.semesterSubjectId === subject.semesterSubjectId"
+                    [style.border-left-color]="subject.color"
+                    [attr.aria-pressed]="selectedSubject()?.semesterSubjectId === subject.semesterSubjectId"
+                    type="button"
+                    (click)="selectSubject(subject)"
+                  >
+                    <span class="subject-card-name">{{ subject.name }}</span>
+                    <span class="subject-card-code">{{ subject.code || 'COURSE' }}</span>
+                    <span class="subject-card-arrow" aria-hidden="true">↗</span>
+                  </button>
+                } @empty {
+                  @if (!showSubjectForm()) {
+                    <div class="empty-panel">
+                      <span class="empty-glyph" aria-hidden="true">✧</span>
+                      <h3>No subjects in this semester</h3>
+                      <p>Add a subject to build its syllabus and resource shelf.</p>
+                      <button class="quiet-button" type="button" (click)="showSubjectForm.set(true)">Add a subject</button>
+                    </div>
+                  }
+                }
+              </div>
+            </section>
+
+            <section class="subject-detail" aria-live="polite">
+              @if (selectedSubject(); as subject) {
+                <header class="detail-header" [style.border-top-color]="subject.color">
+                  <div>
+                    <p class="eyebrow">SUBJECT DASHBOARD</p>
+                    <h2>{{ subject.name }}</h2>
+                    <span class="detail-code">{{ subject.code || 'No course code' }}</span>
+                  </div>
+                  <span class="detail-orbit" aria-hidden="true">✦</span>
+                </header>
+
+                <section class="detail-section" aria-labelledby="syllabus-heading">
+                  <div class="detail-section-heading">
+                    <div><p class="eyebrow">LEARNING PATH</p><h3 id="syllabus-heading">Syllabus</h3></div>
+                    <button class="quiet-button compact-button" type="button" (click)="showTopicForm.set(!showTopicForm())">＋ Add topic</button>
+                  </div>
+                  <div class="syllabus-progress">
+                    <span>{{ completedTopicCount() }} of {{ subject.syllabusTopics.length }} topics complete</span>
+                    <span>{{ syllabusProgress() }}%</span>
+                  </div>
+                  <div class="progress-track" role="progressbar" [attr.aria-valuenow]="syllabusProgress()" aria-valuemin="0" aria-valuemax="100" aria-label="Syllabus completion">
+                    <span [style.width.%]="syllabusProgress()"></span>
+                  </div>
+
+                  @if (showTopicForm()) {
+                    <form class="inline-form" [formGroup]="topicForm" (ngSubmit)="createTopic()" novalidate>
+                      <label class="visually-hidden" for="topic-title">Syllabus topic</label>
+                      <input id="topic-title" type="text" formControlName="title" maxlength="140" placeholder="e.g. Limits and continuity">
+                      <button class="primary-button" type="submit" [disabled]="topicForm.invalid || saving() === 'topic'">
+                        @if (saving() === 'topic') { Saving… } @else { Add }
+                      </button>
+                    </form>
+                  }
+
+                  <div class="topic-list">
+                    @for (topic of subject.syllabusTopics; track topic.id) {
+                      <label class="topic-row" [class.topic-complete]="topic.completed">
+                        <input type="checkbox" [checked]="topic.completed" [disabled]="saving() === 'topic'" (change)="toggleTopic(topic.id, $any($event.target).checked)">
+                        <span class="topic-check" aria-hidden="true">{{ topic.completed ? '✓' : topic.sortOrder }}</span>
+                        <span>{{ topic.title }}</span>
+                      </label>
+                    } @empty {
+                      <p class="inline-empty">Add the first topic from your course syllabus.</p>
+                    }
+                  </div>
+                </section>
+
+                <section class="detail-section materials-section" aria-labelledby="materials-heading">
+                  <div class="detail-section-heading">
+                    <div><p class="eyebrow">STUDY SHELF</p><h3 id="materials-heading">Materials</h3></div>
+                    <button class="quiet-button compact-button" type="button" (click)="showMaterialForm.set(!showMaterialForm())">＋ Add link</button>
+                  </div>
+                  @if (showMaterialForm()) {
+                    <form class="material-form" [formGroup]="materialForm" (ngSubmit)="createMaterial()" novalidate>
+                      <div class="field">
+                        <label for="material-title">Material name</label>
+                        <input id="material-title" type="text" formControlName="title" maxlength="140" placeholder="e.g. Week one lecture slides">
+                      </div>
+                      <div class="material-form-row">
+                        <div class="field">
+                          <label for="material-url">Link</label>
+                          <input id="material-url" type="url" formControlName="url" maxlength="2048" placeholder="https://…">
+                        </div>
+                        <div class="field">
+                          <label for="material-type">Type</label>
+                          <select id="material-type" formControlName="resourceType">
+                            @for (type of materialTypes; track type.value) { <option [value]="type.value">{{ type.label }}</option> }
+                          </select>
+                        </div>
+                      </div>
+                      <div class="form-actions">
+                        <button class="quiet-button" type="button" (click)="showMaterialForm.set(false)">Cancel</button>
+                        <button class="primary-button" type="submit" [disabled]="materialForm.invalid || saving() === 'material'">
+                          @if (saving() === 'material') { Saving… } @else { Save material }
+                        </button>
+                      </div>
+                    </form>
+                  }
+                  <div class="material-list">
+                    @for (material of subject.materials; track material.id) {
+                      <a class="material-card" [href]="material.url" target="_blank" rel="noopener noreferrer">
+                        <span class="material-icon" aria-hidden="true">↗</span>
+                        <span class="material-copy"><strong>{{ material.title }}</strong><small>{{ resourceLabel(material.resourceType) }}</small></span>
+                        <span class="material-open" aria-hidden="true">↗</span>
+                      </a>
+                    } @empty {
+                      <p class="inline-empty">Save links to notes, slides, and videos for this subject.</p>
+                    }
+                  </div>
+                </section>
+              } @else {
+                <div class="detail-empty">
+                  <div class="empty-sigil" aria-hidden="true">✧</div>
+                  <p class="eyebrow">YOUR SUBJECT SPACE</p>
+                  <h2>Choose a subject</h2>
+                  <p>Its syllabus and materials will appear here.</p>
+                </div>
+              }
+            </section>
+          </div>
+        } @else if (selectedYearId()) {
+          <section class="empty-term">
+            <span class="empty-sigil" aria-hidden="true">✧</span>
+            <h2>No semester set up yet</h2>
+            <p>Create a semester within this academic year, then add its subjects.</p>
+            <button class="primary-button" type="button" (click)="showSemesterForm.set(true)">Add a semester</button>
+          </section>
+        }
+      }
+    </div>
+  </main>
+</div>
