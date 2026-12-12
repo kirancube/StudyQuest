@@ -10,6 +10,9 @@ import com.studyquest.academics.repository.SyllabusTopicRepository;
 import com.studyquest.auth.repository.UserAccountRepository;
 import com.studyquest.gamification.repository.QuestRepository;
 import com.studyquest.gamification.repository.XpLedgerRepository;
+import com.studyquest.productivity.repository.CalendarEventRepository;
+import com.studyquest.productivity.repository.StudyTaskRepository;
+import com.studyquest.productivity.repository.TimetableEntryRepository;
 import java.security.SecureRandom;
 import java.util.Base64;
 import java.util.UUID;
@@ -67,6 +70,15 @@ class StudyQuestApiIntegrationTest {
     @Autowired
     private MaterialRepository materials;
 
+    @Autowired
+    private TimetableEntryRepository timetableEntries;
+
+    @Autowired
+    private CalendarEventRepository calendarEvents;
+
+    @Autowired
+    private StudyTaskRepository tasks;
+
     @DynamicPropertySource
     static void jwtProperties(DynamicPropertyRegistry registry) {
         registry.add("studyquest.jwt.secret", () -> JWT_SECRET);
@@ -74,6 +86,9 @@ class StudyQuestApiIntegrationTest {
 
     @BeforeEach
     void clearDatabase() {
+        tasks.deleteAllInBatch();
+        calendarEvents.deleteAllInBatch();
+        timetableEntries.deleteAllInBatch();
         materials.deleteAllInBatch();
         syllabusTopics.deleteAllInBatch();
         semesterSubjects.deleteAllInBatch();
@@ -291,6 +306,181 @@ class StudyQuestApiIntegrationTest {
                     {"name":"Summer","startDate":"2027-07-01","endDate":"2027-08-15"}
                     """))
             .andExpect(status().isBadRequest());
+    }
+
+    @Test
+    void timetableEventsTasksAndRemindersAreStoredForTheirOwner() throws Exception {
+        String ownerToken = register("Rin Vale");
+        String semesterSubjectId = createSubjectLink(ownerToken);
+
+        String classJson = mockMvc.perform(post("/api/v1/timetable-entries")
+                .header("Authorization", bearer(ownerToken))
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("""
+                    {"title":"Lecture","location":"Room 204","semesterSubjectId":"%s",
+                     "dayOfWeek":"MONDAY","startTime":"09:00","endTime":"10:30",
+                     "activeFrom":"2026-09-01","activeUntil":"2027-06-30"}
+                    """.formatted(semesterSubjectId)))
+            .andExpect(status().isCreated())
+            .andExpect(jsonPath("$.dayOfWeek").value("MONDAY"))
+            .andExpect(jsonPath("$.semesterSubjectId").value(semesterSubjectId))
+            .andReturn()
+            .getResponse()
+            .getContentAsString();
+        String classId = JsonPath.read(classJson, "$.id");
+
+        mockMvc.perform(get("/api/v1/timetable-entries")
+                .param("from", "2026-12-07")
+                .param("through", "2026-12-13")
+                .header("Authorization", bearer(ownerToken)))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$[0].id").value(classId))
+            .andExpect(jsonPath("$[0].title").value("Lecture"));
+
+        String eventJson = mockMvc.perform(post("/api/v1/calendar-events")
+                .header("Authorization", bearer(ownerToken))
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("""
+                    {"title":"Calculus exam","details":"Bring a calculator","eventType":"EXAM",
+                     "semesterSubjectId":"%s","startsAt":"2026-12-10T14:00:00Z",
+                     "endsAt":"2026-12-10T15:00:00Z","reminderAt":"2026-12-10T13:30:00Z"}
+                    """.formatted(semesterSubjectId)))
+            .andExpect(status().isCreated())
+            .andExpect(jsonPath("$.eventType").value("EXAM"))
+            .andReturn()
+            .getResponse()
+            .getContentAsString();
+        String eventId = JsonPath.read(eventJson, "$.id");
+
+        mockMvc.perform(post("/api/v1/calendar-events")
+                .header("Authorization", bearer(ownerToken))
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("""
+                    {"title":"Physics exam","eventType":"EXAM","startsAt":"2026-12-16T14:00:00Z",
+                     "endsAt":"2026-12-16T15:00:00Z","reminderAt":"2026-12-10T14:30:00Z"}
+                    """))
+            .andExpect(status().isCreated());
+
+        mockMvc.perform(get("/api/v1/calendar-events")
+                .param("from", "2026-12-10T00:00:00Z")
+                .param("to", "2026-12-11T00:00:00Z")
+                .header("Authorization", bearer(ownerToken)))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$[0].id").value(eventId))
+            .andExpect(jsonPath("$[0].reminderAt").value("2026-12-10T13:30:00Z"))
+            .andExpect(jsonPath("$[1].title").value("Physics exam"));
+
+        String taskJson = mockMvc.perform(post("/api/v1/tasks")
+                .header("Authorization", bearer(ownerToken))
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("""
+                    {"title":"Review limits","details":"Finish practice set","semesterSubjectId":"%s",
+                     "dueAt":"2026-12-09T18:00:00Z","reminderAt":"2026-12-09T16:00:00Z"}
+                    """.formatted(semesterSubjectId)))
+            .andExpect(status().isCreated())
+            .andExpect(jsonPath("$.status").value("OPEN"))
+            .andReturn()
+            .getResponse()
+            .getContentAsString();
+        String taskId = JsonPath.read(taskJson, "$.id");
+
+        mockMvc.perform(put("/api/v1/tasks/{taskId}", taskId)
+                .header("Authorization", bearer(ownerToken))
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"completed\":true}"))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.status").value("COMPLETED"));
+        mockMvc.perform(get("/api/v1/tasks").header("Authorization", bearer(ownerToken)))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$[0].id").value(taskId))
+            .andExpect(jsonPath("$[0].completedAt").isNotEmpty());
+
+        String otherUserToken = register("Mira Anand");
+        mockMvc.perform(get("/api/v1/timetable-entries")
+                .param("from", "2026-12-07")
+                .param("through", "2026-12-13")
+                .header("Authorization", bearer(otherUserToken)))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$").isEmpty());
+        mockMvc.perform(get("/api/v1/calendar-events")
+                .param("from", "2026-12-10T00:00:00Z")
+                .param("to", "2026-12-11T00:00:00Z")
+                .header("Authorization", bearer(otherUserToken)))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$").isEmpty());
+        mockMvc.perform(put("/api/v1/tasks/{taskId}", taskId)
+                .header("Authorization", bearer(otherUserToken))
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"completed\":false}"))
+            .andExpect(status().isNotFound());
+    }
+
+    @Test
+    void productivityRejectsConflictingClassesAndCrossAccountSubjectLinks() throws Exception {
+        String ownerToken = register("Rin Vale");
+        String semesterSubjectId = createSubjectLink(ownerToken);
+        mockMvc.perform(post("/api/v1/timetable-entries")
+                .header("Authorization", bearer(ownerToken))
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("""
+                    {"title":"Lecture","dayOfWeek":"MONDAY","startTime":"09:00","endTime":"10:30",
+                     "activeFrom":"2026-09-01","activeUntil":"2027-06-30"}
+                    """))
+            .andExpect(status().isCreated());
+
+        mockMvc.perform(post("/api/v1/timetable-entries")
+                .header("Authorization", bearer(ownerToken))
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("""
+                    {"title":"Another class","dayOfWeek":"MONDAY","startTime":"10:00","endTime":"11:00",
+                     "activeFrom":"2026-09-01","activeUntil":"2027-06-30"}
+                    """))
+            .andExpect(status().isBadRequest());
+
+        String otherUserToken = register("Mira Anand");
+        mockMvc.perform(post("/api/v1/tasks")
+                .header("Authorization", bearer(otherUserToken))
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("""
+                    {"title":"Private subject task","semesterSubjectId":"%s","dueAt":"2026-12-09T18:00:00Z"}
+                    """.formatted(semesterSubjectId)))
+            .andExpect(status().isNotFound());
+    }
+
+    private String createSubjectLink(String token) throws Exception {
+        String yearJson = mockMvc.perform(post("/api/v1/academic-years")
+                .header("Authorization", bearer(token))
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("""
+                    {"name":"2026–2027","startDate":"2026-09-01","endDate":"2027-06-30"}
+                    """))
+            .andExpect(status().isCreated())
+            .andReturn()
+            .getResponse()
+            .getContentAsString();
+        String yearId = JsonPath.read(yearJson, "$.id");
+        String semesterJson = mockMvc.perform(post("/api/v1/academic-years/{yearId}/semesters", yearId)
+                .header("Authorization", bearer(token))
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("""
+                    {"name":"Fall 2026","startDate":"2026-09-01","endDate":"2026-12-20"}
+                    """))
+            .andExpect(status().isCreated())
+            .andReturn()
+            .getResponse()
+            .getContentAsString();
+        String semesterId = JsonPath.read(semesterJson, "$.id");
+        String subjectJson = mockMvc.perform(post("/api/v1/semesters/{semesterId}/subjects", semesterId)
+                .header("Authorization", bearer(token))
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("""
+                    {"name":"Calculus I","code":"MATH101","color":"#9878FF"}
+                    """))
+            .andExpect(status().isCreated())
+            .andReturn()
+            .getResponse()
+            .getContentAsString();
+        return JsonPath.read(subjectJson, "$.semesterSubjectId");
     }
 
     private String register(String displayName) throws Exception {
