@@ -114,3 +114,74 @@ export interface CreateMaterialRequest {
   url: string;
   resourceType: MaterialType;
 }
+
+export type Weekday =
+  'MONDAY' | 'TUESDAY' | 'WEDNESDAY' | 'THURSDAY' | 'FRIDAY' | 'SATURDAY' | 'SUNDAY';
+export type CalendarEventType = 'EXAM' | 'ASSIGNMENT' | 'PROJECT' | 'STUDY_SESSION' | 'OTHER';
+export type StudyTaskStatus = 'OPEN' | 'COMPLETED';
+
+export interface TimetableEntry {
+  id: string;
+  semesterSubjectId: string | null;
+  title: string;
+  location: string | null;
+  dayOfWeek: Weekday;
+  startTime: string;
+  endTime: string;
+  activeFrom: string;
+  activeUntil: string;
+  createdAt: string;
+}
+
+export interface CreateTimetableEntryRequest {
+  title: string;
+  location: string | null;
+  semesterSubjectId: string | null;
+  dayOfWeek: Weekday;
+  startTime: string;
+  endTime: string;
+  activeFrom: string;
+  activeUntil: string;
+}
+
+export interface CalendarEvent {
+  id: string;
+  semesterSubjectId: string | null;
+  title: string;
+  details: string | null;
+  eventType: CalendarEventType;
+  startsAt: string;
+  endsAt: string;
+  reminderAt: string | null;
+  createdAt: string;
+}
+
+export interface CreateCalendarEventRequest {
+  title: string;
+  details: string | null;
+  eventType: CalendarEventType;
+  semesterSubjectId: string | null;
+  startsAt: string;
+  endsAt: string;
+  reminderAt: string | null;
+}
+
+export interface StudyTask {
+  id: string;
+  semesterSubjectId: string | null;
+  title: string;
+  details: string | null;
+  dueAt: string;
+  reminderAt: string | null;
+  status: StudyTaskStatus;
+  createdAt: string;
+  completedAt: string | null;
+}
+
+export interface CreateStudyTaskRequest {
+  title: string;
+  details: string | null;
+  semesterSubjectId: string | null;
+  dueAt: string;
+  reminderAt: string | null;
+}

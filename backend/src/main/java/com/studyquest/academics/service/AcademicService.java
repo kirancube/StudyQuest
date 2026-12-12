@@ -1,6 +1,7 @@
 package com.studyquest.academics.service;
 
 import com.studyquest.academics.api.AcademicYearResponse;
+import com.studyquest.academics.api.AcademicSubjectAccess;
 import com.studyquest.academics.api.CreateAcademicYearRequest;
 import com.studyquest.academics.api.CreateMaterialRequest;
 import com.studyquest.academics.api.CreateSemesterRequest;
@@ -37,7 +38,7 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 
 @Service
-public class AcademicService {
+public class AcademicService implements AcademicSubjectAccess {
 
     private final AcademicYearRepository years;
     private final SemesterRepository semesters;
@@ -145,6 +146,12 @@ public class AcademicService {
         SemesterSubject link = semesterSubjects.findOwned(semesterSubjectId, userId)
             .orElseThrow(() -> notFound("Subject not found."));
         return toSubjectDetail(link, userId);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public boolean isSubjectLinkOwnedBy(UUID userId, UUID semesterSubjectId) {
+        return semesterSubjects.findOwned(semesterSubjectId, userId).isPresent();
     }
 
     @Transactional

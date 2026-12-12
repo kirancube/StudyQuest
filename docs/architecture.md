@@ -7,13 +7,14 @@ Start as a modular monolith. Keep one deployable Spring Boot API and group code 
 ```text
 frontend/
   src/app/core/             # session, HTTP, route guards
-  src/app/features/         # dashboard, quests, account
+  src/app/features/         # dashboard, quests, academics, productivity
   src/app/shared/           # reusable presentation components
 backend/
   src/main/java/com/studyquest/
     auth/                   # registration, login, identity
     gamification/           # quests, XP, progression
     academics/              # years, semesters, subjects, syllabus, materials
+    productivity/           # timetable, calendar events, study tasks
     shared/                 # API errors and cross-cutting configuration
   src/main/resources/db/migration/
 infra/
@@ -30,7 +31,7 @@ The mobile Ionic application will be introduced in a later phase. Share API cont
 | Identity | `users` | Passwords are stored only as BCrypt hashes. API records are scoped to the authenticated user. |
 | Gamification | `quests`, `xp_ledger` | Completing a quest writes its state and its XP ledger entry in one transaction. A unique ledger entry per quest prevents repeat awards. |
 | Academics | `academic_years`, `semesters`, `subjects`, `semester_subjects`, `syllabus_topics`, `materials` | Account-scoped records; subjects can be reused across semesters, and materials are HTTP(S) links. |
-| Productivity | `tasks`, `schedule_events`, `study_sessions` | Keep deadlines and calendar events as persisted user data. |
+| Productivity | `timetable_entries`, `calendar_events`, `study_tasks` | Account-scoped recurring classes, dated events, tasks, and in-app reminders. |
 | Assessments | `assessments`, `questions`, `exam_attempts`, `exam_answers` | The backend owns answer evaluation and final scores. |
 | AI | `ai_documents`, `ai_chunks` | Add after file storage and retrieval requirements are implemented; use pgvector only when the retrieval slice begins. |
 
@@ -46,6 +47,11 @@ PostgreSQL is the source of truth. Redis, object storage, notifications, and vec
 - `GET` and `POST /api/v1/academic-years/{yearId}/semesters` list and create non-overlapping semesters within a year.
 - `GET` and `POST /api/v1/semesters/{semesterId}/subjects` list and add reusable subjects to a semester.
 - `GET /api/v1/semester-subjects/{linkId}` returns a subject's syllabus and materials; related endpoints add or complete syllabus topics and add material links.
+- `GET` and `POST /api/v1/timetable-entries` list and add recurring classes for a date range.
+- `GET` and `POST /api/v1/calendar-events` list and add exams, deadlines, project milestones, study sessions, and reminders.
+- `GET` and `POST /api/v1/tasks`, plus `PUT /api/v1/tasks/{id}`, manage account-scoped study tasks and completion.
+
+Productivity reminders are displayed in the app. OS push notifications, calendar imports, and external calendar synchronization are future work.
 
 The browser sends the access token on API requests. It is held for the current browser session; a production refresh-token flow and stricter cookie deployment settings are future security work. Never commit real secrets; local keys belong in the ignored `.env` file.
 
@@ -58,7 +64,7 @@ Use a deep navy foundation, muted slate surfaces, and selective violet and cyan 
 1. Repository foundation and local development setup.
 2. Authenticated dashboard vertical slice: account, quest creation/completion, and server-owned XP.
 3. Semester, subject, syllabus, and materials management (implemented).
-4. Timetable, calendar, reminders, and productivity workflows.
+4. Timetable, calendar, in-app reminders, and productivity workflows (implemented; external integrations remain future work).
 5. Quizzes, examinations, and boss battles with backend scoring.
 6. PDF learning assistant, retrieval, and generated practice content.
 7. Ionic Android app, offline study materials, and synchronization.
