@@ -15,6 +15,6 @@ describe('App', () => {
     fixture.detectChanges();
 
     expect(fixture.componentInstance).toBeTruthy();
-    expect(fixture.nativeElement.textContent).toContain('StudyQuest');
+    expect(fixture.nativeElement.querySelector('router-outlet')).toBeTruthy();
   });
 });
