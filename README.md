@@ -2,9 +2,9 @@
 
 StudyQuest is a gamified academic planner built as a modular monolith with an Angular web client, a Spring Boot REST API, and PostgreSQL.
 
-## Current milestone
+## Current capabilities
 
-The first vertical slice is the RPG dashboard: account registration and sign-in, personal quests, and server-calculated XP. Academic modules, mobile support, and AI features are planned phases, not placeholders in the current release.
+StudyQuest includes an authenticated RPG dashboard with personal quests and server-calculated XP, semester and subject management, a weekly planner, and subject-linked multiple-choice assessments with timed attempts and server-calculated scores. Expanded CAT/FAT exam tools, boss battles, mobile support, and AI features remain planned phases rather than placeholders.
 
 ## Technology
 

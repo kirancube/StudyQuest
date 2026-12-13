@@ -9,6 +9,11 @@ export const routes: Routes = [
   { path: 'login', component: AuthPage },
   { path: 'dashboard', component: DashboardPage, canActivate: [authGuard] },
   { path: 'academics', component: AcademicsPage, canActivate: [authGuard] },
+  {
+    path: 'assessments',
+    loadComponent: () => import('./features/assessments/assessments-page').then((page) => page.AssessmentsPage),
+    canActivate: [authGuard],
+  },
   { path: 'timetable', component: ProductivityPage, canActivate: [authGuard] },
   { path: '', pathMatch: 'full', redirectTo: 'dashboard' },
   { path: '**', redirectTo: 'dashboard' },

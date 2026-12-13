@@ -1,15 +1,12 @@
 import { HttpClient, HttpParams } from '@angular/common/http';
 import { inject, Injectable } from '@angular/core';
-import { forkJoin, map, of, switchMap } from 'rxjs';
 import { AcademicsService } from './academics.service';
 import { API_BASE_URL } from './api-base-url';
 import {
-  AcademicSubject,
   CalendarEvent,
   CreateCalendarEventRequest,
   CreateStudyTaskRequest,
   CreateTimetableEntryRequest,
-  Semester,
   StudyTask,
   TimetableEntry,
 } from './api.types';
@@ -20,20 +17,7 @@ export class ProductivityService {
   private readonly academics = inject(AcademicsService);
 
   getSubjectOptions() {
-    return this.academics.getYears().pipe(
-      switchMap((years) =>
-        years.length
-          ? forkJoin(years.map((year) => this.academics.getSemesters(year.id)))
-          : of([] as Semester[][]),
-      ),
-      map((semesterGroups) => semesterGroups.flat()),
-      switchMap((semesters) =>
-        semesters.length
-          ? forkJoin(semesters.map((semester) => this.academics.getSubjects(semester.id)))
-          : of([] as AcademicSubject[][]),
-      ),
-      map((subjectGroups) => subjectGroups.flat()),
-    );
+    return this.academics.getSubjectOptions();
   }
 
   getTimetable(from: string, through: string) {
