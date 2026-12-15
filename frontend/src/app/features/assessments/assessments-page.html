@@ -1,0 +1,350 @@
+<div class="assessment-shell">
+  <aside class="sidebar">
+    <a class="brand" routerLink="/dashboard" aria-label="StudyQuest dashboard">
+      <img src="/quest-mark.svg" alt="" width="38" height="38">
+      <span>STUDYQUEST</span>
+    </a>
+
+    <p class="nav-caption">YOUR REALM</p>
+    <nav class="primary-nav" aria-label="Main navigation">
+      <a class="nav-link" routerLink="/dashboard">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 10.8 12 4l8 6.8v8a1.2 1.2 0 0 1-1.2 1.2H5.2A1.2 1.2 0 0 1 4 18.8v-8Z"/><path d="M9 20v-6h6v6"/></svg>
+        <span>Overview</span>
+      </a>
+      <a class="nav-link" routerLink="/academics">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5.5 12 3l9 2.5v13L12 21l-9-2.5v-13Z"/><path d="M12 3v18M7 8l2 .6M7 12l2 .6M15 8l2-.6M15 12l2-.6"/></svg>
+        <span>Academics</span>
+      </a>
+      <a class="nav-link active" routerLink="/assessments" aria-current="page">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 4h8M9 3h6v3H9zM6 5H4v16h16V5h-2"/><path d="m8 13 2.2 2.2L16 9.5"/></svg>
+        <span>Assessments</span>
+      </a>
+      <a class="nav-link" routerLink="/timetable">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M16 3v4M8 3v4M3 10h18M8 14h3M8 17h6"/></svg>
+        <span>Timetable</span>
+      </a>
+    </nav>
+
+    <div class="sidebar-lore">
+      <span class="lore-glyph" aria-hidden="true">✧</span>
+      <p>Test what you know.<br>Reveal what to study next.</p>
+    </div>
+
+    <button class="sign-out-button" type="button" (click)="signOut()">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 17l5-5-5-5M15 12H3"/><path d="M12 3h6a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-6"/></svg>
+      <span>Sign out</span>
+    </button>
+  </aside>
+
+  <main class="main-content">
+    <header class="topbar">
+      <div class="breadcrumb"><span>REALM</span><span class="crumb-divider">/</span><strong>ASSESSMENTS</strong></div>
+      <div class="profile-chip">
+        <span class="profile-avatar" aria-hidden="true">{{ initials() }}</span>
+        <span class="profile-name">{{ displayName() }}</span>
+        <span class="online-mark" aria-label="Signed in"></span>
+      </div>
+    </header>
+
+    <div class="assessment-content">
+      @if (isLoading()) {
+        <section class="loading-state" aria-live="polite">
+          <span class="loading-orbit" aria-hidden="true"></span>
+          <p>Preparing your examination hall…</p>
+        </section>
+      } @else if (pageError()) {
+        <section class="page-error" role="alert">
+          <span class="error-glyph" aria-hidden="true">!</span>
+          <h1>Your assessments could not load</h1>
+          <p>{{ pageError() }}</p>
+          <button class="quiet-button" type="button" (click)="loadPage()">Try again</button>
+        </section>
+      } @else {
+        <header class="page-heading">
+          <div>
+            <p class="eyebrow">PROVE YOUR MASTERY</p>
+            <h1>Assessment hall</h1>
+            <p>Build a practice quiz, take it against the clock, and get a score calculated by StudyQuest.</p>
+          </div>
+          @if (!activeAttempt() && !result() && !selectedAssessment()) {
+            <button class="primary-button" type="button" (click)="openBuilder()" [disabled]="subjects().length === 0">
+              <span aria-hidden="true">＋</span> Create assessment
+            </button>
+          }
+        </header>
+
+        @if (actionNotice()) { <p class="notice" role="status">{{ actionNotice() }}</p> }
+        @if (actionError()) { <p class="action-error" role="alert">{{ actionError() }}</p> }
+
+        @if (activeAttempt(); as attempt) {
+          <section class="attempt-panel" aria-labelledby="attempt-title">
+            <header class="attempt-heading">
+              <div>
+                <p class="eyebrow">TIMED RUN · {{ answeredCount() }} / {{ attempt.questions.length }} ANSWERED</p>
+                <h2 id="attempt-title">{{ attempt.assessmentTitle }}</h2>
+              </div>
+              <div class="countdown" [class.countdown-urgent]="remainingSeconds() < 60" aria-live="polite">
+                <span aria-hidden="true">◷</span> {{ timerLabel() }}
+              </div>
+            </header>
+            <p class="attempt-instructions">Choose one answer for each question. Your score is calculated after submission.</p>
+
+            <div class="attempt-questions">
+              @for (question of attempt.questions; track question.id; let questionIndex = $index) {
+                <article class="attempt-question">
+                  <div class="question-number">{{ choiceLetter(questionIndex) }}</div>
+                  <div class="question-content">
+                    <div class="question-prompt-row">
+                      <h3>{{ question.prompt }}</h3>
+                      <span>{{ question.points }} point{{ question.points === 1 ? '' : 's' }}</span>
+                    </div>
+                    <div class="answer-options" role="radiogroup" [attr.aria-label]="'Answers for question ' + (questionIndex + 1)">
+                      @for (option of question.options; track option.id; let optionIndex = $index) {
+                        <label class="answer-option" [class.answer-selected]="selectedAnswers()[question.id] === option.id">
+                          <input
+                            type="radio"
+                            [name]="'answer-' + question.id"
+                            [value]="option.id"
+                            [checked]="selectedAnswers()[question.id] === option.id"
+                            (change)="selectAnswer(question.id, option.id)"
+                          >
+                          <span class="answer-letter">{{ choiceLetter(optionIndex) }}</span>
+                          <span>{{ option.text }}</span>
+                        </label>
+                      }
+                    </div>
+                  </div>
+                </article>
+              }
+            </div>
+
+            <footer class="attempt-footer">
+              <p>Unanswered questions receive zero points.</p>
+              <button class="primary-button" type="button" (click)="submitAttempt()" [disabled]="isSubmitting()">
+                @if (isSubmitting()) { Scoring… } @else { Submit assessment <span aria-hidden="true">↗</span> }
+              </button>
+            </footer>
+          </section>
+        } @else if (result(); as attemptResult) {
+          <section class="result-panel" aria-labelledby="result-title">
+            <header class="result-hero" [class.result-timed-out]="attemptResult.status === 'TIMED_OUT'">
+              <div class="result-sigil" aria-hidden="true">{{ attemptResult.status === 'SUBMITTED' ? '✦' : '⌛' }}</div>
+              <div>
+                <p class="eyebrow">{{ attemptResult.status === 'SUBMITTED' ? 'RUN COMPLETE' : 'TIME EXPIRED' }}</p>
+                <h2 id="result-title">{{ attemptResult.assessmentTitle }}</h2>
+                <p>{{ attemptResult.status === 'SUBMITTED' ? 'Your answers have been scored by the server.' : 'The server closed this attempt when its time limit ended.' }}</p>
+              </div>
+              <div class="score-display">
+                <strong>{{ attemptResult.earnedPoints }}<small> / {{ attemptResult.maxPoints }}</small></strong>
+                <span>{{ attemptResult.scorePercent }}% score</span>
+              </div>
+            </header>
+
+            @if (attemptResult.answers.length) {
+              <div class="review-list">
+                @for (answer of attemptResult.answers; track answer.questionId; let answerIndex = $index) {
+                  <article class="review-answer" [class.review-correct]="answer.correct">
+                    <span class="review-mark" aria-hidden="true">{{ answer.correct ? '✓' : '×' }}</span>
+                    <div>
+                      <p class="review-number">QUESTION {{ answerIndex + 1 }} · {{ answer.pointsAwarded }} / {{ answer.maxPoints }} PTS</p>
+                      <h3>{{ answer.prompt }}</h3>
+                      <p class="your-answer">Your answer: {{ answer.selectedOptionText ?? 'No answer selected' }}</p>
+                      @if (!answer.correct) {
+                        <p class="correct-answer">Correct answer: {{ answer.correctOptionText }}</p>
+                      }
+                    </div>
+                  </article>
+                }
+              </div>
+            }
+            <button class="quiet-button result-back" type="button" (click)="backToAssessments()">Back to assessments</button>
+          </section>
+        } @else if (selectedAssessment(); as assessment) {
+          <section class="detail-panel" aria-labelledby="detail-title">
+            <button class="back-link" type="button" (click)="backToAssessments()">← All assessments</button>
+            <header class="detail-hero">
+              <div class="assessment-emblem" aria-hidden="true">✧</div>
+              <div>
+                <p class="eyebrow">{{ typeLabel(assessment.type) }} · {{ subjectName(assessment.semesterSubjectId) }}</p>
+                <h2 id="detail-title">{{ assessment.title }}</h2>
+                <p>{{ assessment.questions.length }} questions · {{ assessment.durationMinutes }} minutes</p>
+              </div>
+              <button class="primary-button" type="button" (click)="startAttempt(assessment)" [disabled]="isStarting()">
+                @if (isStarting()) { Preparing… } @else { Begin timed run <span aria-hidden="true">↗</span> }
+              </button>
+            </header>
+            <p class="detail-note">The correct answers stay hidden until you submit. You can take this assessment again later.</p>
+            <div class="preview-questions">
+              @for (question of assessment.questions; track question.id; let index = $index) {
+                <article class="preview-question">
+                  <span class="preview-index">{{ choiceLetter(index) }}</span>
+                  <div>
+                    <h3>{{ question.prompt }}</h3>
+                    <p>{{ question.options.length }} choices · {{ question.points }} points</p>
+                  </div>
+                </article>
+              }
+            </div>
+          </section>
+        } @else if (showBuilder()) {
+          <section class="builder-panel" aria-labelledby="builder-title">
+            <header class="builder-heading">
+              <div><p class="eyebrow">WRITE THE CHALLENGE</p><h2 id="builder-title">Create an assessment</h2></div>
+              <button class="icon-button" type="button" aria-label="Close assessment builder" (click)="closeBuilder()">×</button>
+            </header>
+
+            <form [formGroup]="assessmentForm" (ngSubmit)="createAssessment()" novalidate>
+              <div class="builder-basics">
+                <div class="field">
+                  <label for="assessment-title">Assessment title</label>
+                  <input id="assessment-title" type="text" formControlName="title" maxlength="140" placeholder="e.g. Limits checkpoint">
+                  @if (assessmentForm.controls.title.invalid && assessmentForm.controls.title.touched) {
+                    <small class="field-error">Add a title of up to 140 characters.</small>
+                  }
+                </div>
+                <div class="field">
+                  <label for="assessment-subject">Subject</label>
+                  <select id="assessment-subject" formControlName="semesterSubjectId">
+                    <option value="">Choose a subject</option>
+                    @for (subject of subjects(); track subject.semesterSubjectId) {
+                      <option [value]="subject.semesterSubjectId">{{ subject.name }}{{ subject.code ? ' · ' + subject.code : '' }}</option>
+                    }
+                  </select>
+                </div>
+                <div class="field">
+                  <label for="assessment-type">Assessment type</label>
+                  <select id="assessment-type" formControlName="type">
+                    @for (type of assessmentTypes; track type.value) { <option [value]="type.value">{{ type.label }}</option> }
+                  </select>
+                </div>
+                <div class="field duration-field">
+                  <label for="assessment-duration">Time limit</label>
+                  <div><input id="assessment-duration" type="number" min="1" max="180" formControlName="durationMinutes"><span>min</span></div>
+                </div>
+              </div>
+
+              <div class="questions-heading">
+                <div><p class="eyebrow">QUESTION SET</p><h3>{{ questionForms.length }} questions</h3></div>
+                <button class="quiet-button compact-button" type="button" (click)="addQuestion()" [disabled]="questionForms.length >= 50">＋ Add question</button>
+              </div>
+
+              <div class="question-builder-list" formArrayName="questions">
+                @for (question of questionForms.controls; track $index; let questionIndex = $index) {
+                  <fieldset class="question-builder" [formGroupName]="questionIndex">
+                    <div class="question-builder-top">
+                      <label [for]="'question-prompt-' + questionIndex">Question {{ questionIndex + 1 }}</label>
+                      @if (questionForms.length > 2) {
+                        <button class="remove-link" type="button" (click)="removeQuestion(questionIndex)">Remove</button>
+                      }
+                    </div>
+                    <textarea [id]="'question-prompt-' + questionIndex" formControlName="prompt" maxlength="1000" rows="2" placeholder="Write a clear question"></textarea>
+
+                    <div class="option-builder" formArrayName="options">
+                      @for (option of optionForms(questionIndex).controls; track $index; let optionIndex = $index) {
+                        <div class="option-editor">
+                          <span class="answer-letter">{{ choiceLetter(optionIndex) }}</span>
+                          <input [attr.aria-label]="'Choice ' + choiceLetter(optionIndex) + ' for question ' + (questionIndex + 1)" type="text" [formControlName]="optionIndex" maxlength="500" placeholder="Answer choice">
+                          @if (optionForms(questionIndex).length > 2) {
+                            <button class="remove-link" type="button" [attr.aria-label]="'Remove choice ' + choiceLetter(optionIndex)" (click)="removeOption(questionIndex, optionIndex)">×</button>
+                          }
+                        </div>
+                      }
+                    </div>
+                    <button class="add-choice-link" type="button" (click)="addOption(questionIndex)" [disabled]="optionForms(questionIndex).length >= 6">＋ Add choice</button>
+
+                    <div class="question-settings">
+                      <div class="field">
+                        <label [for]="'correct-option-' + questionIndex">Correct choice</label>
+                        <select [id]="'correct-option-' + questionIndex" formControlName="correctOptionIndex">
+                          @for (option of optionForms(questionIndex).controls; track $index; let optionIndex = $index) {
+                            <option [ngValue]="optionIndex">{{ choiceLetter(optionIndex) }} · {{ option.value || 'Choice text needed' }}</option>
+                          }
+                        </select>
+                      </div>
+                      <div class="field points-field">
+                        <label [for]="'question-points-' + questionIndex">Points</label>
+                        <input [id]="'question-points-' + questionIndex" type="number" min="1" max="100" formControlName="points">
+                      </div>
+                    </div>
+                  </fieldset>
+                }
+              </div>
+
+              <p class="answer-key-note">The answer key is stored on the server and never sent to the browser before submission.</p>
+              <div class="builder-actions">
+                <button class="quiet-button" type="button" (click)="closeBuilder()">Cancel</button>
+                <button class="primary-button" type="submit" [disabled]="assessmentForm.invalid || isSaving()">
+                  @if (isSaving()) { Saving… } @else { Save assessment }
+                </button>
+              </div>
+            </form>
+          </section>
+        } @else {
+          <section class="assessment-board" aria-labelledby="board-title">
+            <header class="board-heading">
+              <div><p class="eyebrow">YOUR QUESTION VAULT</p><h2 id="board-title">Assessments</h2></div>
+              <span class="assessment-count">{{ assessments().length }} SAVED</span>
+            </header>
+            @if (assessments().length === 0) {
+              <div class="empty-assessments">
+                <span class="empty-sigil" aria-hidden="true">✧</span>
+                <h3>No assessments in your vault yet.</h3>
+                <p>Build a short quiz for one of your subjects, then take it under a time limit.</p>
+                @if (subjects().length) {
+                  <button class="primary-button" type="button" (click)="openBuilder()">Create your first assessment <span aria-hidden="true">↗</span></button>
+                } @else {
+                  <a class="quiet-button" routerLink="/academics">Set up an academic subject</a>
+                }
+              </div>
+            } @else {
+              <div class="assessment-list">
+                @for (assessment of assessments(); track assessment.id) {
+                  <article class="assessment-card">
+                    <span class="assessment-emblem" aria-hidden="true">✦</span>
+                    <div class="assessment-card-copy">
+                      <p class="eyebrow">{{ typeLabel(assessment.type) }} · {{ subjectName(assessment.semesterSubjectId) }}</p>
+                      <h3>{{ assessment.title }}</h3>
+                      <p>{{ assessment.questionCount }} questions <span>·</span> {{ assessment.durationMinutes }} minutes</p>
+                    </div>
+                    <button class="quiet-button compact-button" type="button" (click)="viewAssessment(assessment)">Open <span aria-hidden="true">↗</span></button>
+                  </article>
+                }
+              </div>
+            }
+            <section class="history-section" aria-labelledby="history-title">
+              <header class="board-heading">
+                <div>
+                  <p class="eyebrow">YOUR RECENT RUNS</p>
+                  <h2 id="history-title">Score history</h2>
+                  @if (recentAverage() !== null) {
+                    <p class="detail-note">Recent average: {{ recentAverage() }}% across submitted runs.</p>
+                  }
+                </div>
+                <span class="assessment-count">{{ recentAttempts().length }} OF 20</span>
+              </header>
+              @if (recentAttempts().length === 0) {
+                <div class="empty-assessments">
+                  <h3>No completed runs yet.</h3>
+                  <p>Server-scored results will appear here after your first assessment.</p>
+                </div>
+              } @else {
+                <div class="assessment-list">
+                  @for (attempt of recentAttempts(); track attempt.id) {
+                    <article class="assessment-card">
+                      <span class="assessment-emblem" aria-hidden="true">✦</span>
+                      <div class="assessment-card-copy">
+                        <p class="eyebrow">{{ typeLabel(attempt.assessmentType) }} · {{ attempt.finishedAt | date: 'mediumDate' }} · {{ attemptStatusLabel(attempt.status) }}</p>
+                        <h3>{{ attempt.assessmentTitle }}</h3>
+                        <p>{{ attempt.scorePercent }}% · {{ attempt.earnedPoints }} / {{ attempt.maxPoints }} points</p>
+                      </div>
+                    </article>
+                  }
+                </div>
+              }
+            </section>
+          </section>
+        }
+      }
+    </div>
+  </main>
+</div>

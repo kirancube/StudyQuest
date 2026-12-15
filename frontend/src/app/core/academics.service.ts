@@ -1,5 +1,6 @@
 import { HttpClient } from '@angular/common/http';
 import { inject, Injectable } from '@angular/core';
+import { forkJoin, map, of, switchMap } from 'rxjs';
 import { API_BASE_URL } from './api-base-url';
 import {
   AcademicMaterial,
@@ -20,6 +21,23 @@ export class AcademicsService {
 
   getYears() {
     return this.http.get<AcademicYear[]>(`${API_BASE_URL}/academic-years`);
+  }
+
+  getSubjectOptions() {
+    return this.getYears().pipe(
+      switchMap((years) =>
+        years.length
+          ? forkJoin(years.map((year) => this.getSemesters(year.id)))
+          : of([] as Semester[][]),
+      ),
+      map((semesterGroups) => semesterGroups.flat()),
+      switchMap((semesters) =>
+        semesters.length
+          ? forkJoin(semesters.map((semester) => this.getSubjects(semester.id)))
+          : of([] as AcademicSubject[][]),
+      ),
+      map((subjectGroups) => subjectGroups.flat()),
+    );
   }
 
   createYear(request: CreateAcademicYearRequest) {

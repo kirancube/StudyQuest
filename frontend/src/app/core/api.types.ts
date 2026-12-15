@@ -115,6 +115,101 @@ export interface CreateMaterialRequest {
   resourceType: MaterialType;
 }
 
+export type AssessmentType = 'QUIZ' | 'CAT1' | 'CAT2' | 'FAT' | 'MOCK';
+export type ExamAttemptStatus = 'IN_PROGRESS' | 'SUBMITTED' | 'TIMED_OUT';
+
+export interface CreateAssessmentQuestionRequest {
+  prompt: string;
+  options: string[];
+  correctOptionIndex: number;
+  points: number;
+}
+
+export interface CreateAssessmentRequest {
+  title: string;
+  semesterSubjectId: string;
+  type: AssessmentType;
+  durationMinutes: number;
+  questions: CreateAssessmentQuestionRequest[];
+}
+
+export interface AssessmentSummary {
+  id: string;
+  semesterSubjectId: string;
+  title: string;
+  type: AssessmentType;
+  durationMinutes: number;
+  questionCount: number;
+  createdAt: string;
+}
+
+export interface AssessmentOption {
+  id: string;
+  text: string;
+}
+
+export interface AssessmentQuestion {
+  id: string;
+  prompt: string;
+  points: number;
+  options: AssessmentOption[];
+}
+
+export interface AssessmentDetail extends AssessmentSummary {
+  questions: AssessmentQuestion[];
+}
+
+export interface StartExamAttemptResponse {
+  id: string;
+  assessmentId: string;
+  assessmentTitle: string;
+  startedAt: string;
+  expiresAt: string;
+  questions: AssessmentQuestion[];
+}
+
+export interface AssessmentAnswerSubmission {
+  questionId: string;
+  selectedOptionId: string | null;
+}
+
+export interface ExamAnswerReview {
+  questionId: string;
+  prompt: string;
+  selectedOptionId: string | null;
+  selectedOptionText: string | null;
+  correctOptionId: string;
+  correctOptionText: string;
+  correct: boolean;
+  pointsAwarded: number;
+  maxPoints: number;
+}
+
+export interface ExamAttemptResult {
+  id: string;
+  assessmentId: string;
+  assessmentTitle: string;
+  status: ExamAttemptStatus;
+  earnedPoints: number;
+  maxPoints: number;
+  scorePercent: number;
+  finishedAt: string | null;
+  answers: ExamAnswerReview[];
+}
+
+export interface ExamAttemptHistory {
+  id: string;
+  assessmentId: string;
+  assessmentTitle: string;
+  assessmentType: AssessmentType;
+  status: ExamAttemptStatus;
+  earnedPoints: number;
+  maxPoints: number;
+  scorePercent: number;
+  startedAt: string;
+  finishedAt: string;
+}
+
 export type Weekday =
   'MONDAY' | 'TUESDAY' | 'WEDNESDAY' | 'THURSDAY' | 'FRIDAY' | 'SATURDAY' | 'SUNDAY';
 export type CalendarEventType = 'EXAM' | 'ASSIGNMENT' | 'PROJECT' | 'STUDY_SESSION' | 'OTHER';

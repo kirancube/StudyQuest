@@ -7,6 +7,11 @@ import com.studyquest.academics.repository.SemesterRepository;
 import com.studyquest.academics.repository.SemesterSubjectRepository;
 import com.studyquest.academics.repository.SubjectRepository;
 import com.studyquest.academics.repository.SyllabusTopicRepository;
+import com.studyquest.assessments.repository.AssessmentOptionRepository;
+import com.studyquest.assessments.repository.AssessmentQuestionRepository;
+import com.studyquest.assessments.repository.AssessmentRepository;
+import com.studyquest.assessments.repository.ExamAnswerRepository;
+import com.studyquest.assessments.repository.ExamAttemptRepository;
 import com.studyquest.auth.repository.UserAccountRepository;
 import com.studyquest.gamification.repository.QuestRepository;
 import com.studyquest.gamification.repository.XpLedgerRepository;
@@ -14,6 +19,8 @@ import com.studyquest.productivity.repository.CalendarEventRepository;
 import com.studyquest.productivity.repository.StudyTaskRepository;
 import com.studyquest.productivity.repository.TimetableEntryRepository;
 import java.security.SecureRandom;
+import java.sql.Timestamp;
+import java.time.Instant;
 import java.util.Base64;
 import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
@@ -22,6 +29,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.http.MediaType;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
@@ -79,6 +87,24 @@ class StudyQuestApiIntegrationTest {
     @Autowired
     private StudyTaskRepository tasks;
 
+    @Autowired
+    private AssessmentRepository assessments;
+
+    @Autowired
+    private AssessmentQuestionRepository assessmentQuestions;
+
+    @Autowired
+    private AssessmentOptionRepository assessmentOptions;
+
+    @Autowired
+    private ExamAttemptRepository examAttempts;
+
+    @Autowired
+    private ExamAnswerRepository examAnswers;
+
+    @Autowired
+    private JdbcTemplate jdbcTemplate;
+
     @DynamicPropertySource
     static void jwtProperties(DynamicPropertyRegistry registry) {
         registry.add("studyquest.jwt.secret", () -> JWT_SECRET);
@@ -86,6 +112,11 @@ class StudyQuestApiIntegrationTest {
 
     @BeforeEach
     void clearDatabase() {
+        examAnswers.deleteAllInBatch();
+        examAttempts.deleteAllInBatch();
+        assessmentOptions.deleteAllInBatch();
+        assessmentQuestions.deleteAllInBatch();
+        assessments.deleteAllInBatch();
         tasks.deleteAllInBatch();
         calendarEvents.deleteAllInBatch();
         timetableEntries.deleteAllInBatch();
@@ -443,6 +474,167 @@ class StudyQuestApiIntegrationTest {
                 .contentType(MediaType.APPLICATION_JSON)
                 .content("""
                     {"title":"Private subject task","semesterSubjectId":"%s","dueAt":"2026-12-09T18:00:00Z"}
+                    """.formatted(semesterSubjectId)))
+            .andExpect(status().isNotFound());
+    }
+
+    @Test
+    void assessmentAttemptsHideAnswerKeysAndScoreOnTheServer() throws Exception {
+        String ownerToken = register("Rin Vale");
+        String semesterSubjectId = createSubjectLink(ownerToken);
+        String assessmentJson = mockMvc.perform(post("/api/v1/assessments")
+                .header("Authorization", bearer(ownerToken))
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("""
+                    {"title":"Limits checkpoint","semesterSubjectId":"%s","type":"QUIZ",
+                     "durationMinutes":20,"questions":[
+                       {"prompt":"What is 1 + 1?","options":["2","3"],"correctOptionIndex":0,"points":5},
+                       {"prompt":"Which is prime?","options":["4","5","6"],"correctOptionIndex":1,"points":10}
+                     ]}
+                    """.formatted(semesterSubjectId)))
+            .andExpect(status().isCreated())
+            .andExpect(jsonPath("$.questions.length()").value(2))
+            .andExpect(jsonPath("$.questions[0].options[0].correct").doesNotExist())
+            .andReturn()
+            .getResponse()
+            .getContentAsString();
+        String assessmentId = JsonPath.read(assessmentJson, "$.id");
+        String firstQuestionId = JsonPath.read(assessmentJson, "$.questions[0].id");
+        String firstCorrectOptionId = JsonPath.read(assessmentJson, "$.questions[0].options[0].id");
+        String secondQuestionId = JsonPath.read(assessmentJson, "$.questions[1].id");
+        String secondCorrectOptionId = JsonPath.read(assessmentJson, "$.questions[1].options[1].id");
+
+        mockMvc.perform(get("/api/v1/assessments/{assessmentId}", assessmentId)
+                .header("Authorization", bearer(ownerToken)))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.questions[1].options[1].correct").doesNotExist())
+            .andExpect(jsonPath("$.questions[1].options[1].isCorrect").doesNotExist());
+
+        String attemptJson = mockMvc.perform(post("/api/v1/assessments/{assessmentId}/attempts", assessmentId)
+                .header("Authorization", bearer(ownerToken)))
+            .andExpect(status().isCreated())
+            .andExpect(jsonPath("$.questions[0].options[0].correct").doesNotExist())
+            .andReturn()
+            .getResponse()
+            .getContentAsString();
+        String attemptId = JsonPath.read(attemptJson, "$.id");
+
+        String otherUserToken = register("Mira Anand");
+        mockMvc.perform(get("/api/v1/assessments/{assessmentId}", assessmentId)
+                .header("Authorization", bearer(otherUserToken)))
+            .andExpect(status().isNotFound());
+        mockMvc.perform(post("/api/v1/exam-attempts/{attemptId}/submit", attemptId)
+                .header("Authorization", bearer(otherUserToken))
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("""
+                    {"answers":[
+                      {"questionId":"%s","selectedOptionId":"%s"},
+                      {"questionId":"%s","selectedOptionId":null}
+                    ]}
+                    """.formatted(firstQuestionId, firstCorrectOptionId, secondQuestionId)))
+            .andExpect(status().isNotFound());
+
+        mockMvc.perform(post("/api/v1/exam-attempts/{attemptId}/submit", attemptId)
+                .header("Authorization", bearer(ownerToken))
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("""
+                    {"answers":[
+                      {"questionId":"%s","selectedOptionId":"%s"},
+                      {"questionId":"%s","selectedOptionId":"%s"}
+                    ]}
+                    """.formatted(firstQuestionId, secondCorrectOptionId, secondQuestionId, firstCorrectOptionId)))
+            .andExpect(status().isBadRequest());
+
+        String submission = """
+            {"answers":[
+              {"questionId":"%s","selectedOptionId":"%s"},
+              {"questionId":"%s","selectedOptionId":null}
+            ]}
+            """.formatted(firstQuestionId, firstCorrectOptionId, secondQuestionId);
+        mockMvc.perform(post("/api/v1/exam-attempts/{attemptId}/submit", attemptId)
+                .header("Authorization", bearer(ownerToken))
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(submission))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.status").value("SUBMITTED"))
+            .andExpect(jsonPath("$.earnedPoints").value(5))
+            .andExpect(jsonPath("$.maxPoints").value(15))
+            .andExpect(jsonPath("$.scorePercent").value(33))
+            .andExpect(jsonPath("$.answers[0].correct").value(true))
+            .andExpect(jsonPath("$.answers[0].correctOptionText").value("2"))
+            .andExpect(jsonPath("$.answers[1].correct").value(false));
+
+        mockMvc.perform(post("/api/v1/exam-attempts/{attemptId}/submit", attemptId)
+                .header("Authorization", bearer(ownerToken))
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(submission))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.earnedPoints").value(5));
+
+        String lateAttemptJson = mockMvc.perform(post("/api/v1/assessments/{assessmentId}/attempts", assessmentId)
+                .header("Authorization", bearer(ownerToken)))
+            .andExpect(status().isCreated())
+            .andReturn()
+            .getResponse()
+            .getContentAsString();
+        String lateAttemptId = JsonPath.read(lateAttemptJson, "$.id");
+        jdbcTemplate.update(
+            "UPDATE exam_attempts SET expires_at = ? WHERE id = ?",
+            Timestamp.from(Instant.now().minusSeconds(1)),
+            UUID.fromString(lateAttemptId)
+        );
+        mockMvc.perform(post("/api/v1/exam-attempts/{attemptId}/submit", lateAttemptId)
+                .header("Authorization", bearer(ownerToken))
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(submission))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.status").value("TIMED_OUT"))
+            .andExpect(jsonPath("$.earnedPoints").value(0))
+            .andExpect(jsonPath("$.answers.length()").value(0));
+
+        mockMvc.perform(get("/api/v1/exam-attempts")
+                .header("Authorization", bearer(ownerToken)))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.length()").value(2))
+            .andExpect(jsonPath("$[0].status").value("TIMED_OUT"))
+            .andExpect(jsonPath("$[0].scorePercent").value(0))
+            .andExpect(jsonPath("$[1].status").value("SUBMITTED"))
+            .andExpect(jsonPath("$[1].assessmentType").value("QUIZ"))
+            .andExpect(jsonPath("$[1].earnedPoints").value(5));
+
+        mockMvc.perform(get("/api/v1/exam-attempts")
+                .header("Authorization", bearer(otherUserToken)))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.length()").value(0));
+    }
+
+    @Test
+    void assessmentCreationRejectsInvalidCorrectChoiceAndForeignSubjects() throws Exception {
+        String ownerToken = register("Rin Vale");
+        String semesterSubjectId = createSubjectLink(ownerToken);
+        String otherUserToken = register("Mira Anand");
+
+        mockMvc.perform(post("/api/v1/assessments")
+                .header("Authorization", bearer(ownerToken))
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("""
+                    {"title":"Invalid quiz","semesterSubjectId":"%s","type":"QUIZ",
+                     "durationMinutes":15,"questions":[
+                       {"prompt":"Question one","options":["A","B"],"correctOptionIndex":3,"points":1},
+                       {"prompt":"Question two","options":["A","B"],"correctOptionIndex":0,"points":1}
+                     ]}
+                    """.formatted(semesterSubjectId)))
+            .andExpect(status().isBadRequest());
+
+        mockMvc.perform(post("/api/v1/assessments")
+                .header("Authorization", bearer(otherUserToken))
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("""
+                    {"title":"Foreign quiz","semesterSubjectId":"%s","type":"QUIZ",
+                     "durationMinutes":15,"questions":[
+                       {"prompt":"Question one","options":["A","B"],"correctOptionIndex":0,"points":1},
+                       {"prompt":"Question two","options":["A","B"],"correctOptionIndex":1,"points":1}
+                     ]}
                     """.formatted(semesterSubjectId)))
             .andExpect(status().isNotFound());
     }
