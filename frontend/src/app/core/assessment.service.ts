@@ -6,6 +6,7 @@ import {
   AssessmentDetail,
   AssessmentSummary,
   CreateAssessmentRequest,
+  ExamAttemptHistory,
   ExamAttemptResult,
   StartExamAttemptResponse,
 } from './api.types';
@@ -16,6 +17,10 @@ export class AssessmentService {
 
   getAssessments() {
     return this.http.get<AssessmentSummary[]>(`${API_BASE_URL}/assessments`);
+  }
+
+  getRecentAttempts() {
+    return this.http.get<ExamAttemptHistory[]>(API_BASE_URL + '/exam-attempts');
   }
 
   getAssessment(assessmentId: string) {

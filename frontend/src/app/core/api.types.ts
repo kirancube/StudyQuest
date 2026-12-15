@@ -197,6 +197,19 @@ export interface ExamAttemptResult {
   answers: ExamAnswerReview[];
 }
 
+export interface ExamAttemptHistory {
+  id: string;
+  assessmentId: string;
+  assessmentTitle: string;
+  assessmentType: AssessmentType;
+  status: ExamAttemptStatus;
+  earnedPoints: number;
+  maxPoints: number;
+  scorePercent: number;
+  startedAt: string;
+  finishedAt: string;
+}
+
 export type Weekday =
   'MONDAY' | 'TUESDAY' | 'WEDNESDAY' | 'THURSDAY' | 'FRIDAY' | 'SATURDAY' | 'SUNDAY';
 export type CalendarEventType = 'EXAM' | 'ASSIGNMENT' | 'PROJECT' | 'STUDY_SESSION' | 'OTHER';

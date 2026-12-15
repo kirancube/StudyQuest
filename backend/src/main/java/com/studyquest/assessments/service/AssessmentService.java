@@ -9,6 +9,7 @@ import com.studyquest.assessments.api.AssessmentSummaryResponse;
 import com.studyquest.assessments.api.CreateAssessmentQuestionRequest;
 import com.studyquest.assessments.api.CreateAssessmentRequest;
 import com.studyquest.assessments.api.ExamAnswerReviewResponse;
+import com.studyquest.assessments.api.ExamAttemptHistoryResponse;
 import com.studyquest.assessments.api.ExamAttemptResultResponse;
 import com.studyquest.assessments.api.StartExamAttemptResponse;
 import com.studyquest.assessments.api.SubmitExamAttemptRequest;
@@ -33,6 +34,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import org.springframework.data.domain.PageRequest;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -78,6 +80,24 @@ public class AssessmentService {
                 assessment.getDurationMinutes(),
                 questions.countByAssessmentId(assessment.getId()),
                 assessment.getCreatedAt()
+            ))
+            .toList();
+    }
+
+    @Transactional(readOnly = true)
+    public List<ExamAttemptHistoryResponse> recentAttemptHistory(UUID userId) {
+        return attempts.findRecentResultsForUser(userId, AttemptStatus.IN_PROGRESS, PageRequest.of(0, 20)).stream()
+            .map(attempt -> new ExamAttemptHistoryResponse(
+                attempt.getId(),
+                attempt.getAssessment().getId(),
+                attempt.getAssessment().getTitle(),
+                attempt.getAssessment().getType(),
+                attempt.getStatus(),
+                attempt.getEarnedPoints(),
+                attempt.getMaxPoints(),
+                attempt.getEarnedPoints() * 100 / attempt.getMaxPoints(),
+                attempt.getStartedAt(),
+                attempt.getFinishedAt()
             ))
             .toList();
     }

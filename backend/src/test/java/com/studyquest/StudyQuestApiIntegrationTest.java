@@ -591,6 +591,21 @@ class StudyQuestApiIntegrationTest {
             .andExpect(jsonPath("$.status").value("TIMED_OUT"))
             .andExpect(jsonPath("$.earnedPoints").value(0))
             .andExpect(jsonPath("$.answers.length()").value(0));
+
+        mockMvc.perform(get("/api/v1/exam-attempts")
+                .header("Authorization", bearer(ownerToken)))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.length()").value(2))
+            .andExpect(jsonPath("$[0].status").value("TIMED_OUT"))
+            .andExpect(jsonPath("$[0].scorePercent").value(0))
+            .andExpect(jsonPath("$[1].status").value("SUBMITTED"))
+            .andExpect(jsonPath("$[1].assessmentType").value("QUIZ"))
+            .andExpect(jsonPath("$[1].earnedPoints").value(5));
+
+        mockMvc.perform(get("/api/v1/exam-attempts")
+                .header("Authorization", bearer(otherUserToken)))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.length()").value(0));
     }
 
     @Test

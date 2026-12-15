@@ -30,6 +30,11 @@ public class AssessmentController {
         return assessments.list(userId(jwt));
     }
 
+    @GetMapping("/exam-attempts")
+    public List<ExamAttemptHistoryResponse> listRecentAttemptHistory(@AuthenticationPrincipal Jwt jwt) {
+        return assessments.recentAttemptHistory(userId(jwt));
+    }
+
     @PostMapping("/assessments")
     @ResponseStatus(HttpStatus.CREATED)
     public AssessmentDetailResponse createAssessment(

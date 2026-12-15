@@ -26,6 +26,14 @@ describe('AssessmentService', () => {
     request.flush([]);
   });
 
+  it('loads recent completed attempt history', () => {
+    assessments.getRecentAttempts().subscribe((result) => expect(result).toEqual([]));
+
+    const request = http.expectOne(API_BASE_URL + '/exam-attempts');
+    expect(request.request.method).toBe('GET');
+    request.flush([]);
+  });
+
   it('creates an assessment with its question key', () => {
     const body = {
       title: 'Limits checkpoint',

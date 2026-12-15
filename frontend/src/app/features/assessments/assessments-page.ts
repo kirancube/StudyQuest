@@ -13,6 +13,7 @@ import {
   AssessmentSummary,
   AssessmentType,
   CreateAssessmentRequest,
+  ExamAttemptHistory,
   ExamAttemptResult,
   StartExamAttemptResponse,
 } from '../../core/api.types';
@@ -39,6 +40,7 @@ export class AssessmentsPage implements OnInit, OnDestroy {
 
   protected readonly subjects = signal<AcademicSubject[]>([]);
   protected readonly assessments = signal<AssessmentSummary[]>([]);
+  protected readonly recentAttempts = signal<ExamAttemptHistory[]>([]);
   protected readonly selectedAssessment = signal<AssessmentDetail | null>(null);
   protected readonly activeAttempt = signal<StartExamAttemptResponse | null>(null);
   protected readonly result = signal<ExamAttemptResult | null>(null);
@@ -67,6 +69,11 @@ export class AssessmentsPage implements OnInit, OnDestroy {
     return `${String(minutes).padStart(2, '0')}:${String(seconds % 60).padStart(2, '0')}`;
   });
   protected readonly answeredCount = computed(() => Object.keys(this.selectedAnswers()).length);
+  protected readonly recentAverage = computed(() => {
+    const submitted = this.recentAttempts().filter((attempt) => attempt.status === 'SUBMITTED');
+    if (submitted.length === 0) return null;
+    return Math.round(submitted.reduce((total, attempt) => total + attempt.scorePercent, 0) / submitted.length);
+  });
 
   protected readonly assessmentTypes: { value: AssessmentType; label: string }[] = [
     { value: 'QUIZ', label: 'Practice quiz' },
@@ -142,10 +149,12 @@ export class AssessmentsPage implements OnInit, OnDestroy {
     forkJoin({
       subjects: this.academics.getSubjectOptions(),
       assessments: this.assessmentApi.getAssessments(),
+      recentAttempts: this.assessmentApi.getRecentAttempts(),
     }).subscribe({
-      next: ({ subjects, assessments }) => {
+      next: ({ subjects, assessments, recentAttempts }) => {
         this.subjects.set(subjects);
         this.assessments.set(assessments);
+        this.recentAttempts.set(recentAttempts);
         this.isLoading.set(false);
       },
       error: (error: HttpErrorResponse) => {
@@ -254,6 +263,7 @@ export class AssessmentsPage implements OnInit, OnDestroy {
           if (result.status === 'TIMED_OUT') {
             this.actionNotice.set('The time limit ended before the answers reached the server. This attempt was recorded as timed out.');
           }
+          this.refreshRecentAttempts();
         },
         error: (error: HttpErrorResponse) => this.actionError.set(this.describeError(error)),
       });
@@ -265,6 +275,10 @@ export class AssessmentsPage implements OnInit, OnDestroy {
 
   protected typeLabel(type: AssessmentType): string {
     return this.assessmentTypes.find((item) => item.value === type)?.label ?? 'Assessment';
+  }
+
+  protected attemptStatusLabel(status: ExamAttemptHistory['status']): string {
+    return status === 'TIMED_OUT' ? 'Timed out' : 'Submitted';
   }
 
   protected choiceLetter(index: number): string {
@@ -310,6 +324,13 @@ export class AssessmentsPage implements OnInit, OnDestroy {
     this.questionForms.clear();
     this.addQuestion();
     this.addQuestion();
+  }
+
+  private refreshRecentAttempts(): void {
+    this.assessmentApi.getRecentAttempts().subscribe({
+      next: (attempts) => this.recentAttempts.set(attempts),
+      error: () => this.actionNotice.set('Your score is saved. Refresh the page later to update recent results.'),
+    });
   }
 
   private startCountdown(expiresAt: string): void {

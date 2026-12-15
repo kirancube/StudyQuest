@@ -4,7 +4,7 @@ StudyQuest is a gamified academic planner built as a modular monolith with an An
 
 ## Current capabilities
 
-StudyQuest includes an authenticated RPG dashboard with personal quests and server-calculated XP, semester and subject management, a weekly planner, and subject-linked multiple-choice assessments with timed attempts and server-calculated scores. Expanded CAT/FAT exam tools, boss battles, mobile support, and AI features remain planned phases rather than placeholders.
+StudyQuest includes an authenticated RPG dashboard with personal quests and server-calculated XP, semester and subject management, a weekly planner, and subject-linked multiple-choice assessments with timed attempts, server-calculated scores, and recent score history. Question banks, expanded CAT/FAT analysis, boss battles, mobile support, and AI features remain planned phases rather than placeholders.
 
 ## Technology
 

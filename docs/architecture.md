@@ -54,6 +54,7 @@ PostgreSQL is the source of truth. Redis, object storage, notifications, and vec
 - `GET` and `POST /api/v1/assessments` list and create subject-linked multiple-choice assessments.
 - `GET /api/v1/assessments/{id}` returns assessment questions without the answer key.
 - `POST /api/v1/assessments/{id}/attempts` starts a timed attempt; `POST /api/v1/exam-attempts/{id}/submit` validates answers and calculates the result on the server.
+- `GET /api/v1/exam-attempts` returns up to 20 recent completed results for the signed-in account, including timed-out runs.
 
 Productivity reminders are displayed in the app. OS push notifications, calendar imports, and external calendar synchronization are future work.
 
@@ -69,7 +70,7 @@ Use a deep navy foundation, muted slate surfaces, and selective violet and cyan 
 2. Authenticated dashboard vertical slice: account, quest creation/completion, and server-owned XP.
 3. Semester, subject, syllabus, and materials management (implemented).
 4. Timetable, calendar, in-app reminders, and productivity workflows (implemented; external integrations remain future work).
-5. Subject-linked multiple-choice quizzes and timed, server-scored attempts (implemented). Broader CAT/FAT workflows, question banks, and boss battles remain next in this phase.
+5. Subject-linked multiple-choice quizzes, timed server scoring, and recent score history (implemented). Question banks, deeper CAT/FAT analysis, and boss battles remain next in this phase.
 6. PDF learning assistant, retrieval, and generated practice content.
 7. Ionic Android app, offline study materials, and synchronization.
 8. CI, security scans, AWS/Terraform deployment, and observability.

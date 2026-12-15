@@ -311,6 +311,37 @@
                 }
               </div>
             }
+            <section class="history-section" aria-labelledby="history-title">
+              <header class="board-heading">
+                <div>
+                  <p class="eyebrow">YOUR RECENT RUNS</p>
+                  <h2 id="history-title">Score history</h2>
+                  @if (recentAverage() !== null) {
+                    <p class="detail-note">Recent average: {{ recentAverage() }}% across submitted runs.</p>
+                  }
+                </div>
+                <span class="assessment-count">{{ recentAttempts().length }} OF 20</span>
+              </header>
+              @if (recentAttempts().length === 0) {
+                <div class="empty-assessments">
+                  <h3>No completed runs yet.</h3>
+                  <p>Server-scored results will appear here after your first assessment.</p>
+                </div>
+              } @else {
+                <div class="assessment-list">
+                  @for (attempt of recentAttempts(); track attempt.id) {
+                    <article class="assessment-card">
+                      <span class="assessment-emblem" aria-hidden="true">✦</span>
+                      <div class="assessment-card-copy">
+                        <p class="eyebrow">{{ typeLabel(attempt.assessmentType) }} · {{ attempt.finishedAt | date: 'mediumDate' }} · {{ attemptStatusLabel(attempt.status) }}</p>
+                        <h3>{{ attempt.assessmentTitle }}</h3>
+                        <p>{{ attempt.scorePercent }}% · {{ attempt.earnedPoints }} / {{ attempt.maxPoints }} points</p>
+                      </div>
+                    </article>
+                  }
+                </div>
+              }
+            </section>
           </section>
         }
       }
